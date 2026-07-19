@@ -1,10 +1,9 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:park_me/services/location_service.dart';
 import 'package:park_me/services/parking_location.dart';
 import 'package:park_me/services/storage_service.dart';
+import 'package:park_me/services/unit_convert_utils.dart';
 
 class Home extends StatefulWidget {
   const Home({super.key});
@@ -16,56 +15,89 @@ class Home extends StatefulWidget {
 class HomeState extends State<Home> {
   final locationService = LocationService();
   final storageService = StorageService();
-  Position? position;
-  double? distance;
+  ParkingLocation? carPosition;
+  double? distanceUserCar = 0;
+
+  @override
+  initState() {
+    super.initState();
+    loadParkingLocation();
+  }
+
+  Future<void> refreshDistance() async {
+    Position? currentPosition = await locationService.getCurrentLocation();
+
+    if (carPosition == null || currentPosition == null) {
+      return;
+    }
+
+    setState(() {
+      distanceUserCar = Geolocator.distanceBetween(
+        carPosition!.latitude,
+        carPosition!.longitude,
+        currentPosition.latitude,
+        currentPosition.longitude,
+      );
+    });
+  }
+
+  Future<void> loadParkingLocation() async {
+    final carPosition = await locationService.getParkingLocationStorage();
+
+    if (carPosition == null) {
+      return;
+    }
+
+    setState(() {
+      this.carPosition = carPosition;
+    });
+
+    await refreshDistance();
+  }
+
+  Future<void> saveParkingLocation() async {
+    Position? result = await locationService.getCurrentLocation();
+    if (result == null) {
+      return;
+    }
+
+    ParkingLocation parkingLocation = ParkingLocation(
+      latitude: result.latitude,
+      longitude: result.longitude,
+      date: DateTime.now(),
+    );
+
+    storageService.writeData(
+      locationService.parkingLocationKey,
+      parkingLocation.toJson(),
+    );
+
+    setState(() {
+      carPosition = parkingLocation;
+    });
+
+    await refreshDistance();
+  }
 
   @override
   Widget build(BuildContext context) {
-    saveParkingLocation() async {
-      Position? result = await locationService.getCurrentLocation();
-      if (result == null) {
-        return;
-      }
-
-      ParkingLocation parkingLocation = ParkingLocation(
-        latitude: position!.latitude,
-        longitude: position!.longitude,
-        date: DateTime.now(),
-      );
-
-      storageService.writeData(
-        parkingLocation.parkingLocationKey,
-        jsonEncode(parkingLocation.toJson()),
-      );
-
-      setState(() {
-        position = result;
-        distance = Geolocator.distanceBetween(
-          parkingLocation.latitude,
-          parkingLocation.longitude,
-          result.latitude,
-          result.longitude,
-        );
-      });
-    }
-
     return Center(
       child: Column(
         children: [
-          TextButton(
+          FilledButton(
             onPressed: saveParkingLocation,
-            child: Text("Récupérer ma position"),
+            child: Text("Enregistrer la position de ma voiture"),
           ),
-          Text(
-            position == null
-                ? "Aucune position"
-                :  "${position!.latitude} ${position!.longitude}",
-          ),
-          Text(
-            distance == null
-                ? "Impossible d'afficher la distance"
-                : distance.toString(),
-          ),
+          if (carPosition != null) ...[
+            Text("${carPosition!.latitude} ${carPosition!.longitude}"),
+            Text(
+              " ${UnitConvertUtils.convertMetersToKilometers(distanceUserCar!)}",
+            ),
+            FilledButton(
+              onPressed: refreshDistance,
+              child: Text("Actualiser"),
+            ),
+          ],
         ],
       ),
     );

@@ -1,13 +1,7 @@
-import 'package:park_me/services/storage_service.dart';
-
 class ParkingLocation {
   final double latitude;
   final double longitude;
   final DateTime date;
-
-  final parkingLocationKey = "parking_location";
-
-  final storageService = StorageService();
 
   ParkingLocation({
     required this.latitude,
@@ -29,12 +23,5 @@ class ParkingLocation {
       longitude: json["longitude"],
       date: DateTime.parse(json["date"]),
     );
-  }
-
-  Future<ParkingLocation> getParkingLocation() async {
-    Future<String?> parkingLocationStr = storageService.readData(
-      parkingLocationKey,
-    );
-    return ParkingLocation.fromJson(parkingLocationStr as Map<String, dynamic>);
   }
 }

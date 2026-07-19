@@ -1,7 +1,14 @@
+import 'dart:convert';
+
 import 'package:geolocator/geolocator.dart';
+import 'package:park_me/services/parking_location.dart';
+import 'package:park_me/services/storage_service.dart';
 
 class LocationService {
-  const LocationService();
+  LocationService();
+
+  final storageService = StorageService();
+  final parkingLocationKey = "parking_location";
 
   Future<Position?> getCurrentLocation() async {
     bool serviceEnabled;
@@ -26,5 +33,17 @@ class LocationService {
     }
 
     return await Geolocator.getCurrentPosition();
+  }
+
+  Future<ParkingLocation?> getParkingLocationStorage() async {
+    String? parkingLocationStr = await storageService.readData(
+      parkingLocationKey,
+    );
+    if (parkingLocationStr == null) {
+      return null;
+    }
+    final Map<String, dynamic> json = jsonDecode(parkingLocationStr);
+
+    return ParkingLocation.fromJson(json);
   }
 }
