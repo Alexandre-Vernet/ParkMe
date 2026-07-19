@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:park_me/services/location_service.dart';
@@ -18,10 +20,19 @@ class HomeState extends State<Home> {
   ParkingLocation? carPosition;
   double? distanceUserCar = 0;
 
+  StreamSubscription<Position>? positionSubscription;
+
   @override
   initState() {
     super.initState();
     loadParkingLocation();
+    startLocationTracking();
+  }
+
+  @override
+  void dispose() {
+    super.dispose();
+    positionSubscription?.cancel();
   }
 
   Future<void> refreshDistance() async {
@@ -79,6 +90,29 @@ class HomeState extends State<Home> {
     await refreshDistance();
   }
 
+  void startLocationTracking() {
+    positionSubscription =
+        Geolocator.getPositionStream(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.high,
+            distanceFilter: 5,
+          ),
+        ).listen((position) {
+          if (carPosition == null) {
+            return;
+          }
+
+          setState(() {
+            distanceUserCar = Geolocator.distanceBetween(
+              carPosition!.latitude,
+              carPosition!.longitude,
+              position.latitude,
+              position.longitude,
+            );
+          });
+        });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Center(
@@ -93,10 +127,7 @@ class HomeState extends State<Home> {
             Text(
               " ${UnitConvertUtils.convertMetersToKilometers(distanceUserCar!)}",
             ),
-            FilledButton(
-              onPressed: refreshDistance,
-              child: Text("Actualiser"),
-            ),
+            FilledButton(onPressed: refreshDistance, child: Text("Actualiser")),
           ],
         ],
       ),
