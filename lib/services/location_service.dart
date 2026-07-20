@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:geolocator/geolocator.dart';
@@ -45,5 +46,14 @@ class LocationService {
     final Map<String, dynamic> json = jsonDecode(parkingLocationStr);
 
     return ParkingLocation.fromJson(json);
+  }
+
+  Stream<Position> startLocationTracking() {
+    return Geolocator.getPositionStream(
+      locationSettings: const LocationSettings(
+        accuracy: LocationAccuracy.high,
+        distanceFilter: 5,
+      ),
+    );
   }
 }

@@ -2,10 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:park_me/map_page.dart';
+import 'package:park_me/position.dart';
 import 'package:park_me/services/location_service.dart';
 import 'package:park_me/services/parking_location.dart';
 import 'package:park_me/services/storage_service.dart';
-import 'package:park_me/services/unit_convert_utils.dart';
 
 class Home extends StatefulWidget {
   const Home({super.key});
@@ -17,7 +18,9 @@ class Home extends StatefulWidget {
 class HomeState extends State<Home> {
   final locationService = LocationService();
   final storageService = StorageService();
+
   ParkingLocation? carPosition;
+  PositionDto? userPosition;
   double? distanceUserCar = 0;
 
   StreamSubscription<Position>? positionSubscription;
@@ -26,7 +29,25 @@ class HomeState extends State<Home> {
   initState() {
     super.initState();
     loadParkingLocation();
-    startLocationTracking();
+    positionSubscription = locationService.startLocationTracking().listen((
+      onData,
+    ) {
+      setState(() {
+        userPosition = PositionDto(
+          longitude: onData.longitude,
+          latitude: onData.latitude,
+        );
+
+        if (carPosition != null) {
+          distanceUserCar = Geolocator.distanceBetween(
+            carPosition!.latitude,
+            carPosition!.longitude,
+            onData.latitude,
+            onData.longitude,
+          );
+        }
+      });
+    });
   }
 
   @override
@@ -90,47 +111,29 @@ class HomeState extends State<Home> {
     await refreshDistance();
   }
 
-  void startLocationTracking() {
-    positionSubscription =
-        Geolocator.getPositionStream(
-          locationSettings: const LocationSettings(
-            accuracy: LocationAccuracy.high,
-            distanceFilter: 5,
-          ),
-        ).listen((position) {
-          if (carPosition == null) {
-            return;
-          }
-
-          setState(() {
-            distanceUserCar = Geolocator.distanceBetween(
-              carPosition!.latitude,
-              carPosition!.longitude,
-              position.latitude,
-              position.longitude,
-            );
-          });
-        });
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        children: [
-          FilledButton(
-            onPressed: saveParkingLocation,
-            child: Text("Enregistrer la position de ma voiture"),
-          ),
-          if (carPosition != null) ...[
-            Text("${carPosition!.latitude} ${carPosition!.longitude}"),
-            Text(
-              " ${UnitConvertUtils.convertMetersToKilometers(distanceUserCar!)}",
+    return Column(
+      children: [
+        FilledButton(
+          onPressed: saveParkingLocation,
+          child: const Text("Enregistrer la position de ma voiture"),
+        ),
+
+        if (userPosition != null)
+          Expanded(
+            child: MapPage(
+              carPosition: PositionDto(
+                longitude: carPosition!.longitude,
+                latitude: carPosition!.latitude,
+              ),
+              userPosition: PositionDto(
+                longitude: userPosition!.longitude,
+                latitude: userPosition!.latitude,
+              ),
             ),
-            FilledButton(onPressed: refreshDistance, child: Text("Actualiser")),
-          ],
-        ],
-      ),
+          ),
+      ],
     );
   }
 }
